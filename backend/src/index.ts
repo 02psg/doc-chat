@@ -1,13 +1,17 @@
 import "dotenv/config";
-import express from "express";
+import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
+import helmet from "helmet";
 import cookieParser from "cookie-parser";
+import { config } from "./config.js";
 import { pool } from "./db.js";
 import { migrate } from "./migrate.js";
+import { authRouter } from "./auth.js";
 
 const app = express();
-app.use(cors({ origin: process.env.FRONTEND_ORIGIN, credentials: true }));
-app.use(express.json());
+app.use(helmet());
+app.use(cors({ origin: config.frontendOrigin, credentials: true }));
+app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 
 app.get("/api/health", async (_req, res) => {
@@ -15,9 +19,16 @@ app.get("/api/health", async (_req, res) => {
   res.json({ status: "ok", db: r.rows[0].ok === 1 });
 });
 
-const port = Number(process.env.PORT ?? 4000);
+app.use("/api/auth", authRouter);
+
+const onError: ErrorRequestHandler = (err, _req, res, _next) => {
+  console.error(err);
+  res.status(err.status ?? 500).json({ error: err.expose ? err.message : "Something went wrong" });
+};
+app.use(onError);
+
 migrate()
-  .then(() => app.listen(port, () => console.log(`API on http://localhost:${port}`)))
+  .then(() => app.listen(config.port, () => console.log(`API on http://localhost:${config.port}`)))
   .catch((err) => {
     console.error(err);
     process.exit(1);
