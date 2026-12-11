@@ -30,4 +30,5 @@ These come from user feedback. Every change must keep them true.
 - `cd frontend && npm run dev` starts the UI on :3000.
 
 ## Notes on where the AI was wrong
-Record each case here as it happens: what the AI produced, how the mistake was caught, and the fix. The README needs one of these.
+1. **Table column detection.** The first PDF parser used a fixed 12pt gap to split table columns. On a real test PDF it merged "Days per year" and "Carry forward" into one cell, because right-aligned numbers sit closer to the next column. It was caught by printing the parsed Markdown for `samples/v1/leave_policy.pdf` and comparing it with the PDF. The fix scales the threshold to font size (0.8em).
+2. **The model's own knowledge.** Asked "what is RAG?" with no documents, qwen2.5:7b expanded it as "Retriever-Augmented Generator". The correct expansion is Retrieval-Augmented Generation. That is why answers are only allowed from retrieved chunks.

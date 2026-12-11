@@ -7,6 +7,9 @@ import { config } from "./config.js";
 import { pool } from "./db.js";
 import { migrate } from "./migrate.js";
 import { authRouter } from "./auth.js";
+import { documentsRouter } from "./routes/documents.js";
+import { failInterruptedJobs } from "./repo/documents.js";
+import { warmUp } from "./ai/ollama.js";
 
 const app = express();
 app.use(helmet());
@@ -20,15 +23,23 @@ app.get("/api/health", async (_req, res) => {
 });
 
 app.use("/api/auth", authRouter);
+app.use("/api/documents", documentsRouter);
 
 const onError: ErrorRequestHandler = (err, _req, res, _next) => {
+  if (err.code === "LIMIT_FILE_SIZE") {
+    return res.status(413).json({ error: `File is too large (max ${config.maxUploadMb} MB)` });
+  }
   console.error(err);
   res.status(err.status ?? 500).json({ error: err.expose ? err.message : "Something went wrong" });
 };
 app.use(onError);
 
 migrate()
-  .then(() => app.listen(config.port, () => console.log(`API on http://localhost:${config.port}`)))
+  .then(failInterruptedJobs)
+  .then(() => {
+    app.listen(config.port, () => console.log(`API on http://localhost:${config.port}`));
+    warmUp();
+  })
   .catch((err) => {
     console.error(err);
     process.exit(1);
