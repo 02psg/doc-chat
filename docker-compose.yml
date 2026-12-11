@@ -1,3 +1,7 @@
+# docker compose up --build
+# Starts Postgres, Ollama (pulls the two models on first run), the API and the web app on http://localhost:3000
+# With an NVIDIA GPU: docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+
 services:
   db:
     image: pgvector/pgvector:pg16
@@ -13,5 +17,55 @@ services:
       test: ["CMD-SHELL", "pg_isready -U docchat"]
       interval: 3s
       retries: 20
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      retries: 30
+
+  models:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["sh", "-c", "ollama pull nomic-embed-text && ollama pull ${LLM_MODEL:-qwen2.5:7b}"]
+    restart: "no"
+
+  backend:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+      models:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgres://docchat:docchat@db:5432/docchat
+      JWT_SECRET: ${JWT_SECRET:-change-me-before-deploying}
+      OLLAMA_URL: http://ollama:11434
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:7b}
+      EMBED_MODEL: nomic-embed-text
+      FRONTEND_ORIGIN: http://localhost:3000
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - uploads:/data/uploads
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        API_URL: http://backend:4000
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+
 volumes:
   dbdata:
+  ollama:
+  uploads:

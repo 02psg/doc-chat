@@ -16,5 +16,6 @@ export const config = {
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB ?? 25),
   // cosine similarity below this means "not in your documents"
   minScore: Number(process.env.MIN_SCORE ?? 0.55),
-  secureCookies: process.env.NODE_ENV === "production",
+  // turn on when serving over HTTPS
+  secureCookies: process.env.COOKIE_SECURE === "true",
 };
