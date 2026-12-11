@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { pool } from "./db.js";
+import { migrate } from "./migrate.js";
 
 const app = express();
 app.use(cors({ origin: process.env.FRONTEND_ORIGIN, credentials: true }));
@@ -15,4 +16,9 @@ app.get("/api/health", async (_req, res) => {
 });
 
 const port = Number(process.env.PORT ?? 4000);
-app.listen(port, () => console.log(`API on http://localhost:${port}`));
+migrate()
+  .then(() => app.listen(port, () => console.log(`API on http://localhost:${port}`)))
+  .catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
