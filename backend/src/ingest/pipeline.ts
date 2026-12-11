@@ -3,6 +3,7 @@ import { embed } from "../ai/ollama.js";
 import { markFailed, saveChunksAndActivate, type DocumentRow } from "../repo/documents.js";
 import { chunkPages } from "./chunk.js";
 import { parsePdf, type Page } from "./pdf.js";
+import { findInstructions } from "../rag/injection.js";
 
 // One job at a time: the GPU is shared with chat, and parallel embedding mostly just thrashes it.
 let queue: Promise<void> = Promise.resolve();
@@ -27,6 +28,7 @@ async function ingest(userId: string, doc: DocumentRow) {
       userId,
       doc,
       pages.length,
+      pages.some((p) => findInstructions(p.text).length > 0),
       chunks.map((c, i) => ({ ...c, embedding: vectors[i]! })),
     );
     await Promise.all(replacedFiles.map((f) => rm(f, { force: true })));

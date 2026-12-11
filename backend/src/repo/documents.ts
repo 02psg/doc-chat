@@ -16,7 +16,7 @@ export type DocumentRow = {
 
 export async function listDocuments(userId: string) {
   const { rows } = await pool.query(
-    `select d.id, d.name, d.version, d.is_active, d.status, d.error, d.page_count, d.created_at,
+    `select d.id, d.name, d.version, d.is_active, d.status, d.error, d.page_count, d.created_at, d.has_ai_instructions,
             (select count(*)::int from chunks c where c.document_id = d.id) as chunk_count
        from documents d
       where d.user_id = $1
@@ -61,6 +61,7 @@ export async function saveChunksAndActivate(
   userId: string,
   doc: DocumentRow,
   pageCount: number,
+  hasAiInstructions: boolean,
   chunks: { page: number; index: number; content: string; embedding: number[] }[],
 ): Promise<string[]> {
   const client = await pool.connect();
@@ -80,8 +81,9 @@ export async function saveChunksAndActivate(
     );
     await scrubCitations(client, userId, old.map((o) => o.id));
     await client.query(
-      "update documents set status = 'ready', is_active = true, page_count = $3 where id = $1 and user_id = $2",
-      [doc.id, userId, pageCount],
+      `update documents set status = 'ready', is_active = true, page_count = $3, has_ai_instructions = $4
+        where id = $1 and user_id = $2`,
+      [doc.id, userId, pageCount, hasAiInstructions],
     );
     await client.query("commit");
     return old.map((o) => o.file_path).filter(Boolean);

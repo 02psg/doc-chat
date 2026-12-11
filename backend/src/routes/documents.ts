@@ -6,6 +6,7 @@ import { config } from "../config.js";
 import { requireAuth } from "../auth.js";
 import * as docs from "../repo/documents.js";
 import { enqueueIngest } from "../ingest/pipeline.js";
+import { summarizeDocument } from "../rag/summary.js";
 
 const ALLOWED = [".pdf", ".txt", ".md"];
 
@@ -63,6 +64,14 @@ documentsRouter.get("/:id/file", async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.type(doc.name.endsWith(".pdf") ? "application/pdf" : "text/plain");
   res.sendFile(doc.file_path);
+});
+
+documentsRouter.get("/:id/summary", async (req, res) => {
+  const doc = await docs.getDocument(req.userId!, req.params.id);
+  if (!doc) return res.status(404).json({ error: "Document not found" });
+  if (doc.status !== "ready") return res.status(409).json({ error: "This document is still being processed" });
+  const summary = await summarizeDocument(req.userId!, doc.id);
+  res.json({ summary });
 });
 
 documentsRouter.delete("/:id", async (req, res) => {

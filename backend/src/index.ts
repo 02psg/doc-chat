@@ -8,6 +8,7 @@ import { pool } from "./db.js";
 import { migrate } from "./migrate.js";
 import { authRouter } from "./auth.js";
 import { documentsRouter } from "./routes/documents.js";
+import { chatsRouter } from "./routes/chats.js";
 import { failInterruptedJobs } from "./repo/documents.js";
 import { warmUp } from "./ai/ollama.js";
 
@@ -24,6 +25,7 @@ app.get("/api/health", async (_req, res) => {
 
 app.use("/api/auth", authRouter);
 app.use("/api/documents", documentsRouter);
+app.use("/api/chats", chatsRouter);
 
 const onError: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err.code === "LIMIT_FILE_SIZE") {
