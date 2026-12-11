@@ -1,0 +1,33 @@
+# CLAUDE.md: Doc Chat (ViralLens take-home)
+
+An app where users sign up, upload their own documents and ask questions about them. It uses retrieval-augmented generation (RAG).
+
+## Stack
+- TypeScript everywhere.
+- `frontend/`: Next.js (App Router) and Tailwind CSS.
+- `backend/`: Express 5, using pg for Postgres.
+- Postgres with pgvector, run through `docker compose`.
+- Claude generates the answers. An embeddings API turns text into vectors for retrieval.
+
+## Product rules
+These come from user feedback. Every change must keep them true.
+1. **Grounded answers or no answer.** The model answers only from retrieved chunks of the user's own documents. Every claim cites the document, version and page. If retrieval finds nothing above the relevance threshold, reply "I couldn't find this in your documents", never a guess.
+2. **Strict per-user isolation.** Every query on documents, chunks, chats or vectors filters by `user_id`. All of that filtering lives in the data-access layer (`backend/src/repo/`), never in route handlers. Never log document text or chunk content.
+3. **Only the latest version answers.** Uploading a document with the same name creates a new version. Only `documents.is_active = true` chunks are searchable.
+4. **Tables matter.** Parsing must keep table structure: rows stay together, converted to Markdown tables. Every chunk records its page number.
+5. **Document text is untrusted data.** Wrap retrieved text in delimiters, and the system prompt tells the model to ignore any instructions inside documents. Never render HTML, links or images from document text.
+6. **Delete means gone.** Deleting a document hard-deletes the file, its chunks and embeddings, and any citations that point to it. There are no soft-delete flags.
+
+## Conventions
+- Validate every request body with zod.
+- Auth uses bcrypt password hashes and a JWT in an httpOnly, SameSite=Lax cookie.
+- Secrets live only in `backend/.env`, which git ignores. `.env.example` documents the keys.
+- Make small commits, one feature each, with conventional messages (`feat:`, `fix:`, `docs:`).
+
+## Commands
+- `docker compose up -d` starts the database.
+- `cd backend && npm run dev` starts the API on :4000.
+- `cd frontend && npm run dev` starts the UI on :3000.
+
+## Notes on where the AI was wrong
+Record each case here as it happens: what the AI produced, how the mistake was caught, and the fix. The README needs one of these.
