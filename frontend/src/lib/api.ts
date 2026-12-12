@@ -20,7 +20,7 @@ export type Message = {
   role: "user" | "assistant";
   content: string;
   citations: Citation[];
-  status?: "answered" | "not_found" | "unverified";
+  status?: "answered" | "not_found" | "unverified" | "greeting";
   created_at: string;
 };
 
