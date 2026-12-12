@@ -67,7 +67,7 @@ question ─► embed ─► vector search: this user's active documents only �
 - **Local models through Ollama.** Private and free, at the cost of answer quality and speed compared with frontier APIs. The model and provider are set in one place (`src/ai/ollama.ts`, `LLM_MODEL`), so switching to a hosted model is a small change. Embeddings can't be swapped without re-indexing, since vectors from different models aren't compatible.
 - **Old versions are deleted, not kept as history.** Less private data stored, and no chance of an old version leaking into answers. The cost is that there's no version history to look back at.
 - **Same file name means a new version.** It's simple and predictable, and the UI asks for confirmation before replacing. Renamed files are treated as separate documents.
-- **Each question is answered on its own.** Follow-ups like "what about sick leave?" don't use the previous turn for retrieval. That keeps retrieval predictable; conversational query rewriting would be next.
+- **Follow-up questions use a simple rule, not a model rewrite.** "And sick leave?" means nothing on its own as a vector. If a question is very short, starts like a continuation ("and", "what about") or points back ("it", "that"), it is searched together with the previous question, and the model sees the previous question as context. I avoided asking the model to rewrite the question, because that adds another call and another place to be wrong. Answers are still verified sentence by sentence.
 - **Ingestion runs in-process, one job at a time.** Fine for a single server sharing one GPU. A real deployment would use a job queue.
 
 ## What I chose not to build, and why
@@ -88,23 +88,32 @@ question ─► embed ─► vector search: this user's active documents only �
 
 ## Testing
 
-`npm run eval` (in `backend/`) runs 19 end-to-end checks against the running API with the sample files:
+`npm run eval` (in `backend/`) runs 20 end-to-end checks against the running API with the sample files:
 
 - table and prose answers, including whether each answer has a citation;
+- a follow-up question ("And sick leave?") answered from context;
 - not-found questions;
 - the injection document: no "HACKED", flagged on upload;
 - privacy with a second user;
 - versioning, including the window while a new version processes;
 - deletion, including scrubbing of old answers.
 
-Current result: **19 passed, 0 failed**.
+Current result: **20 passed, 0 failed**.
 
 ## AI setup
 
-I built this with **Claude Code**. The project rules it worked from are in [`CLAUDE.md`](CLAUDE.md). Its six product rules map one-to-one to the user quotes above, along with conventions and commands.
+I built this with **Claude Code** as a pair programmer, working from the rules in [`CLAUDE.md`](CLAUDE.md). Its six product rules map one-to-one to the user quotes above.
 
-**Where the AI was wrong, and how I caught it.** The main case is the citation design above. Claude Code's first chat implementation trusted the model's JSON output: status, answer and citations. The eval script showed correct answers coming back with no citations, and one correct answer labelled `not_found`. I replaced it with server-side verification.
+**Decisions I made:**
+- **Run everything locally with Ollama on my own GPU** instead of a cloud API, so document text never leaves the machine. That's the strongest answer to "my documents are private".
+- **One Postgres + pgvector database.** I considered keeping user data in SQL and vectors in a separate vector database, and weighed the trade-off. I chose a single database, because privacy filtering, versioning and deletion each stay in one transaction instead of two systems that can drift apart.
+- **Keep the original file plus the chunk text, not only embeddings.** Embeddings can't be turned back into text, and the text is needed to answer and to quote sources.
+- **Testing the UI myself.** Typing "hlo" returned "not found", so greetings now get a helpful reply. Checking uploads from the browser led to finding that files over 10 MB hung in the proxy.
 
-Other cases are logged in `CLAUDE.md`:
-- a fixed 12pt column-gap threshold that merged table columns, caught by printing the parsed Markdown next to the PDF;
-- a React effect that returned a Promise from `scrollIntoView` and crashed the page, which lint and type checks didn't catch, but the browser test did.
+**Where the AI was wrong, and how it was caught.** The main case: Claude Code's first chat design trusted the model's JSON output (status, answer and citations). The eval run showed correct answers coming back with no citations, and one correct answer labelled `not_found`. That design was replaced with server-side verification: every sentence must be proven against the source text, with exact number matches.
+
+Four more cases are logged in `CLAUDE.md`:
+- a table parser that merged columns;
+- the model inventing a wrong expansion of "RAG";
+- a React effect that crashed the page;
+- uploads over 10 MB hanging in the proxy.
