@@ -57,6 +57,16 @@ export async function addMessage(
   return rows[0];
 }
 
+export async function lastUserQuestion(userId: string, chatId: string): Promise<string | null> {
+  const { rows } = await pool.query(
+    `select m.content from messages m join chats c on c.id = m.chat_id
+      where m.chat_id = $1 and c.user_id = $2 and m.role = 'user'
+      order by m.created_at desc limit 1`,
+    [chatId, userId],
+  );
+  return rows[0]?.content ?? null;
+}
+
 export async function setTitleIfEmpty(userId: string, chatId: string, title: string) {
   await pool.query("update chats set title = $3 where id = $1 and user_id = $2 and title is null", [
     chatId,

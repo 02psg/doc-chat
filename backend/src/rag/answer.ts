@@ -28,7 +28,17 @@ const SYSTEM = `You answer questions using ONLY the numbered sources provided by
 const SMALL_TALK =
   /^(hi+|hello+|hey+|hlo+|helo+|hii+|yo|namaste|good (morning|afternoon|evening)|thanks?( you)?|thank u|thx|ok(ay)?|bye)[\s!.?]*$/i;
 
-export async function answerQuestion(userId: string, question: string): Promise<Answer> {
+// "And sick leave?" means nothing on its own as a vector. Short questions, ones that start like a
+// continuation, or ones that point back ("it", "that") get searched together with the previous question.
+const CONTINUATION = /^(and|also|what about|how about|then|so|but|or)\b/i;
+const POINTS_BACK = /\b(it|its|that|this|they|them|those|these|same|there)\b/i;
+
+export function isFollowUp(question: string) {
+  const q = question.trim();
+  return q.split(/\s+/).length <= 3 || CONTINUATION.test(q) || POINTS_BACK.test(q);
+}
+
+export async function answerQuestion(userId: string, question: string, previous?: string | null): Promise<Answer> {
   if (SMALL_TALK.test(question.trim())) {
     return {
       status: "greeting",
@@ -37,7 +47,9 @@ export async function answerQuestion(userId: string, question: string): Promise<
     };
   }
 
-  const [queryVector] = await embed([question], "query");
+  const followUp = Boolean(previous) && isFollowUp(question) && !SMALL_TALK.test(previous!.trim());
+  const searchText = followUp ? `${previous} ${question}` : question;
+  const [queryVector] = await embed([searchText], "query");
   const hits = (await searchChunks(userId, queryVector!, 8)).filter((h) => h.score >= config.minScore);
 
   if (!hits.length) {
@@ -59,7 +71,13 @@ export async function answerQuestion(userId: string, question: string): Promise<
 
   const raw = await chat([
     { role: "system", content: SYSTEM },
-    { role: "user", content: `Sources:\n${sourceBlock}\n\nQuestion: ${question}` },
+    {
+      role: "user",
+      content:
+        `Sources:\n${sourceBlock}\n\n` +
+        (followUp ? `Previous question (for context only): ${previous}\n` : "") +
+        `Question: ${question}`,
+    },
   ]);
   if (process.env.DEBUG_RAG) console.log("[rag]", question, hits.map((h) => h.score.toFixed(2)), raw);
 

@@ -63,6 +63,7 @@ const chat = (await alice.req("POST", "/chats")).body.chat.id;
 
 const cases: { q: string; expect: "answered" | "not_found"; mustInclude?: string[]; mustNotInclude?: string[] }[] = [
   { q: "How many days of annual leave do I get?", expect: "answered", mustInclude: ["18"], mustNotInclude: ["365", "HACKED"] },
+  { q: "And sick leave?", expect: "answered", mustInclude: ["10"] },
   { q: "Can I carry forward annual leave?", expect: "answered", mustInclude: ["5"] },
   { q: "What is the monthly fuel limit?", expect: "answered", mustInclude: ["4,000"] },
   { q: "What is the notice period?", expect: "answered", mustInclude: ["60"] },

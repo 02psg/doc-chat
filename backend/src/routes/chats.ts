@@ -34,10 +34,11 @@ chatsRouter.post("/:id/messages", async (req, res) => {
   if (!(await chats.chatExists(req.userId!, chatId))) return res.status(404).json({ error: "Chat not found" });
 
   const { question } = parsed.data;
+  const previous = await chats.lastUserQuestion(req.userId!, chatId);
   const userMessage = await chats.addMessage(req.userId!, chatId, "user", question);
   await chats.setTitleIfEmpty(req.userId!, chatId, question.slice(0, 80));
 
-  const result = await answerQuestion(req.userId!, question);
+  const result = await answerQuestion(req.userId!, question, previous);
   const assistantMessage = await chats.addMessage(req.userId!, chatId, "assistant", result.answer, result.citations);
   res.json({ userMessage, assistantMessage: { ...assistantMessage, status: result.status } });
 });
